@@ -32,8 +32,8 @@ import java.util.List;
  * Decompresses a {@link ByteBuf} encoded with the Zstandard format for {@link HttpContentDecompressor}.
  * <p>
  * Works like {@link ZstdDecoder}, but forwards the decompressed bytes in buffers of at most
- * {@link HttpDecompressionOutput#MAX_BUFFER_SIZE} bytes as soon as they are produced, instead of holding
- * the whole expansion of an input chunk in memory before it is passed on.
+ * {@code maxAllocation} (by default {@link HttpDecompressionOutput#MAX_BUFFER_SIZE}) bytes as soon as they
+ * are produced, instead of holding the whole expansion of an input chunk in memory before it is passed on.
  */
 final class HttpZstdDecoder extends ByteToMessageDecoder {
     // Don't use static here as we want to still allow to load the classes.
@@ -45,7 +45,7 @@ final class HttpZstdDecoder extends ByteToMessageDecoder {
         }
     }
 
-    private final HttpDecompressionOutput output = new HttpDecompressionOutput();
+    private final HttpDecompressionOutput output;
     private final MutableByteBufInputStream inputStream = new MutableByteBufInputStream();
     private ZstdInputStreamNoFinalizer zstdIs;
 
@@ -57,6 +57,18 @@ final class HttpZstdDecoder extends ByteToMessageDecoder {
     private enum State {
         DECOMPRESS_DATA,
         CORRUPTED
+    }
+
+    HttpZstdDecoder() {
+        this(0);
+    }
+
+    /**
+     * @param maxAllocation maximum size, in bytes, of each decompressed buffer forwarded downstream. If zero,
+     *                      {@link HttpDecompressionOutput#MAX_BUFFER_SIZE} is used.
+     */
+    HttpZstdDecoder(int maxAllocation) {
+        output = new HttpDecompressionOutput(maxAllocation);
     }
 
     @Override
